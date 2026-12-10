@@ -1,71 +1,40 @@
 # =====================================================================
-#  ROUTER MONITOR - proste alerty push (3 zdarzenia 1:1)
+#  ROUTER MONITOR - jedna automatyzacja (3 wyzwalacze zdarzen)
 #
-#   1. nowe urzadzenie                   -> push na telefon
-#   2. urzadzenie monitorowane OFFLINE   -> push
-#   3. urzadzenie monitorowanie ONLINE   -> push
+#  GOTOWE DO WKLEJENIA W UI: Ustawienia -> Automatyzacje ->
+#  Utworz automatyzacje -> Edytuj w YAML -> wklej calosc (takze z
+#  komentarzami, sa dozwolone) -> Zapisz.
 #
-#  Wyciszanie dziala w integracji, nie w automatyzacjach: urzadzenie z
-#  wlaczonym przelacznikiem "Monitorowanie" na karcie nie generuje
-#  zdarzen new_device / device_offline, wiec te automatyzacje sa
-#  celowo proste - bez zadnych warunkow.
+#  1. nowe urzadzenie                 -> push na telefon
+#  2. urzadzenie monitorowane OFFLINE -> push
+#  3. urzadzenie monitorowanie ONLINE -> push
 #
-#  INSTALACJA:
-#  1. Podmien notify.mobile_app_TWOJEJ_TELEFON na swoja encje
-#     powiadomen (Ustawienia -> Urzadzenia i uslugi -> Encje, filtr
-#     "notify").
-#  2. Wklej ponizszy plik do automations.yaml LUB dodaj kazda
-#     automatyzacje przez UI ("Edytuj w YAML").
-#  3. Usun stare automatyzacje v1 (nowe_urzadzenie_w_sieci,
-#     monitorowanie_wyciszenie_po_starcie) oraz helper
-#     input_boolean.monitorowanie_nowych_urzadzen - sa niepotrzebne.
+#  Wyciszanie robi integracja: urzadzenie z wlaczonym przelacznikiem
+#  "Monitorowanie" na karcie nie generuje zdarzen new_device /
+#  device_offline, wiec automatyzacja nie potrzebuje warunkow.
 #
-#  UWAGA: pierwsze polowanie integracji po instalacji jest calkowicie
-#  ciche (baseline) - zero pushow na starcie.
+#  Podmien notify.mobile_app_TWOJEJ_TELEFON na swoja encje powiadomen.
 # =====================================================================
 
-automation:
-  - id: router_monitor_nowe_urzadzenie
-    alias: Router Monitor - nowe urzadzenie
-    mode: queued
-    max: 10
-    trigger:
-      - platform: event
-        event_type: router_monitor_new_device
-    action:
-      - action: notify.mobile_app_TWOJEJ_TELEFON
-        data:
-          title: Nowe urzadzenie w sieci
-          message: >-
-            {{ trigger.event.data.name or trigger.event.data.mac }}
-            ({{ trigger.event.data.network }}, {{ trigger.event.data.ip }})
-
-  - id: router_monitor_urzadzenie_offline
-    alias: Router Monitor - urzadzenie offline
-    mode: queued
-    max: 10
-    trigger:
-      - platform: event
-        event_type: router_monitor_device_offline
-    action:
-      - action: notify.mobile_app_TWOJEJ_TELEFON
-        data:
-          title: Urzadzenie offline
-          message: >-
-            {{ trigger.event.data.name or trigger.event.data.mac }}
-            ({{ trigger.event.data.network }}, {{ trigger.event.data.ip }})
-
-  - id: router_monitor_urzadzenie_online
-    alias: Router Monitor - urzadzenie online
-    mode: queued
-    max: 10
-    trigger:
-      - platform: event
-        event_type: router_monitor_device_online
-    action:
-      - action: notify.mobile_app_TWOJEJ_TELEFON
-        data:
-          title: Urzadzenie online
-          message: >-
-            {{ trigger.event.data.name or trigger.event.data.mac }}
-            ({{ trigger.event.data.network }}, {{ trigger.event.data.ip }})
+alias: Router Monitor - alerty
+id: router_monitor_alerty
+description: >-
+  Push na telefon: nowe urzadzenie, urzadzenie offline i powrot
+  online. Wyciszanie: przelacznik Monitorowanie na karcie urzadzenia.
+mode: queued
+max: 10
+trigger:
+  - platform: event
+    event_type: router_monitor_new_device
+  - platform: event
+    event_type: router_monitor_device_offline
+  - platform: event
+    event_type: router_monitor_device_online
+action:
+  - service: notify.mobile_app_TWOJEJ_TELEFON
+    data:
+      title: >-
+        {% if trigger.event.event_type == 'router_monitor_new_device' %}Nowe urzadzenie w sieci{% elif trigger.event.event_type == 'router_monitor_device_offline' %}Urzadzenie offline{% else %}Urzadzenie online{% endif %}
+      message: >-
+        {{ trigger.event.data.name or trigger.event.data.mac }}
+        ({{ trigger.event.data.network }}, {{ trigger.event.data.ip }})

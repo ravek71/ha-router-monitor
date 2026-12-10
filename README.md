@@ -153,7 +153,8 @@ znow beda alerty zgodnie z listami. Urzadzenia przemianowane wlasnie w UI
 
 ## Automacje
 
-Proste automatyzacje push (3 zdarzenia 1:1):
+Jedna automatyzacja z 3 wyzwalaczami zdarzen, gotowa do wklejenia w UI
+(Ustawienia -> Automatyzacje -> Edytuj w YAML):
 [`automations/router_monitor_alerty.yaml`](automations/router_monitor_alerty.yaml):
 
 1. nowe urzadzenie -> push na telefon,
