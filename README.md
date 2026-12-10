@@ -163,12 +163,14 @@ sensory podsumowania - zero dodatkowej konfiguracji:
 - **Status monitorowania** - liczba widocznych urzadzen, ostatnie
   nowe / rozlaczone urzadzenie, blad polaczenia.
 
-### Opcjonalna karta na pulpicie
+### Opcjonalne karty na pulpicie
 
-Karta markdown dla glownego pulpitu (Dashboard -> Edytuj -> Dodaj karte
--> Reczna / Manual -> YAML):
-[`dashboard/podsumowanie.yaml`](dashboard/podsumowanie.yaml). Pokazuje
-te same dane na podstawie atrybutow encji 'Status monitorowania'.
+- **Jeden kafelek** (liczby): [`dashboard/podsumowanie_kafelek.yaml`](dashboard/podsumowanie_kafelek.yaml)
+  - karta `entities` z trzema sensormi podsumowania; wklej:
+    Dashboard -> Edytuj -> Dodaj karte -> Reczna / Manual -> YAML.
+- **Karta markdown** (lista offline + zdarzenia):
+  [`dashboard/podsumowanie.yaml`](dashboard/podsumowanie.yaml) - pokazuje
+  te same dane rozszerzone o liste urzadzen offline i ostatnie zdarzenia.
 
 ## Automacje
 

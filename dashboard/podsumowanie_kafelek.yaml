@@ -1,0 +1,20 @@
+# =====================================================================
+#  ROUTER MONITOR - podsumowanie jako JEDEN kafelek (karta entities)
+#
+#  WKLEJENIE: Dashboard -> Edytuj -> Dodaj karte -> Reczna (Manual)
+#  -> wklej ponizszy YAML (od "type:") -> Zapisz.
+#
+#  Encje sa tworzone przez integracje od razu po instalacji:
+#    sensor.status_monitorowania  - liczba urzadzen widocznych
+#    sensor.urzadzenia_online     - liczba urzadzen online
+#    sensor.urzadzenia_offline    - liczba urzadzen offline
+#                                   (atrybut lista_offline = opisy)
+# =====================================================================
+
+type: entities
+title: Router Monitor - podsumowanie
+show_header_toggle: false
+entities:
+  - entity: sensor.status_monitorowania
+  - entity: sensor.urzadzenia_online
+  - entity: sensor.urzadzenia_offline
