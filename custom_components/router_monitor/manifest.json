@@ -1,12 +1,14 @@
 {
   "domain": "router_monitor",
   "name": "Router Monitor",
-  "codeowners": [],
+  "codeowners": ["@ravek71"],
   "config_flow": true,
   "dependencies": [],
+  "documentation": "https://github.com/ravek71/ha-router-monitor",
   "integration_type": "service",
   "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/ravek71/ha-router-monitor/issues",
   "requirements": ["librouteros>=3.0.0"],
   "single_config_entry": false,
-  "version": "1.0.0"
+  "version": "1.0.1"
 }
