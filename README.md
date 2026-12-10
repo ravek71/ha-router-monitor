@@ -30,8 +30,8 @@ routera, zero processow zewnetrznych - cala logika zyje w Home Assistant.
 ## Instalacja przez HACS (zalecana)
 
 1. HACS -> trzy kropki w prawym gornym rogu -> **Custom repositories**.
-2. URL: `https://github.com/<twoj-login>/ha-router-monitor` (albo wlasciwy
-   URL tego repozytorium), kategoria: **Integration**, przycisk ADD.
+2. URL: `https://github.com/ravek71/ha-router-monitor`,
+   kategoria: **Integration**, przycisk ADD.
 3. Na liscie integracji wyszukaj **Router Monitor** -> Download -> Install.
 4. **Restart Home Assistant** (Ustawienia -> System -> Restart).
 5. Ustawienia -> Urzadzenia i uslugi -> Dodaj integracje -> "Router Monitor":
