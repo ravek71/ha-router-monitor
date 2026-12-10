@@ -208,6 +208,8 @@ class RouterMonitorStatusSensor(SensorEntity):
             "prog_offline_min": s.get("offline_after_min"),
             "lista_obserwacji": s.get("watched", []),
             "czarna_lista": s.get("excluded", []),
+            "urzadzenia_offline": s.get("urzadzenia_offline"),
+            "lista_offline": s.get("lista_offline", []),
             "blad": s.get("last_error"),
         }
         last_new = s.get("last_new")

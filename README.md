@@ -151,6 +151,17 @@ dalej jest ewidencjonowane w pamieci MAC-ow, wiec po wlaczeniu przelacznika
 znow beda alerty zgodnie z listami. Urzadzenia przemianowane wlasnie w UI
 (name_by_user) zachowuja wlasna nazwe karty.
 
+## Karta podsumowania (dashboard)
+
+Gotowa karta markdown do wklejenia w pulpicie (Dashboard -> Edytuj ->
+Dodaj karte -> Reczna / Manual -> YAML):
+[`dashboard/podsumowanie.yaml`](dashboard/podsumowanie.yaml).
+
+Pokazuje: liczbe urzadzen widocznych, liczbe i liste urzadzen offline,
+ostatnie nowe / rozlaczone urzadzenia oraz blad polaczenia - wszystko na
+podstawie atrybutow encji 'Status monitorowania' (od v1.5.0 ma ona
+rowniez `urzadzenia_offline` i `lista_offline`).
+
 ## Automacje
 
 Jedna automatyzacja z 3 wyzwalaczami zdarzen, gotowa do wklejenia w UI

@@ -83,6 +83,21 @@ def _lease_name(lease: dict) -> str:
     return hn or "?"
 
 
+def offline_summary(snapshot: dict[str, dict]) -> list[str]:
+    """Opisy urzadzen offline z migawki ("nazwa (IP, siec)") - do podsumowan.
+
+    Czysta logika prezentacji - testowalna lokalnie bez Home Assistant.
+    """
+    out: list[str] = []
+    for dev in snapshot.values():
+        if not dev.get("online"):
+            name = dev.get("name") or dev.get("mac")
+            ip = dev.get("ip") or "brak IP"
+            net = dev.get("network") or "?"
+            out.append(f"{name} ({ip}, {net})")
+    return out
+
+
 def format_age_s(seconds: Any) -> str:
     """Ludzki format wieku rekordu (np. '45s', '14 min', '3h 12min', '2d 5h').
 

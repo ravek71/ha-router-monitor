@@ -1,0 +1,37 @@
+# =====================================================================
+#  ROUTER MONITOR - karta podsumowania (dashboard)
+#
+#  WKLEJENIE: Dashboard -> Edytuj -> Dodaj karte -> Reczna (Manual)
+#  -> wklej ponizszy YAML (od "type:") -> Zapisz.
+#
+#  Wymaga integracji router_monitor >= 1.5.0 (atrybuty
+#  "urzadzenia_offline" / "lista_offline" encji "Status monitorowania").
+#  Zrodlo danych: sensor.status_monitorowania (stan = liczba urzadzen
+#  widocznych w routerze).
+# =====================================================================
+
+type: markdown
+title: Router Monitor - podsumowanie
+content: |
+  # Router Monitor
+
+  **Urzadzenia widoczne:** {{ states('sensor.status_monitorowania') }}
+  **Offline:** {{ state_attr('sensor.status_monitorowania', 'urzadzenia_offline') }}
+  **Ostatnie polowanie:** {{ state_attr('sensor.status_monitorowania', 'ostatnie_polowanie') }}
+
+  {% set off = state_attr('sensor.status_monitorowania', 'lista_offline') or [] %}
+  {% if off %}
+  **Offline teraz:**
+  {% for d in off %}
+  - {{ d }}
+  {% endfor %}
+  {% else %}
+  Wszystkie urzadzenia online.
+  {% endif %}
+
+  {% set ln = state_attr('sensor.status_monitorowania', 'ostatnie_nowe_urzadzenie') %}
+  {% if ln %}**Ostatnie nowe urzadzenie:** {{ ln }}{% endif %}
+  {% set lo = state_attr('sensor.status_monitorowania', 'ostatnie_rozlaczone') %}
+  {% if lo %}**Ostatnio rozlaczone:** {{ lo }}{% endif %}
+  {% set err = state_attr('sensor.status_monitorowania', 'blad') %}
+  {% if err %}**Blad polaczenia:** {{ err }}{% endif %}

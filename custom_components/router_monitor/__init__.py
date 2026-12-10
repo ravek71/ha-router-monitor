@@ -204,6 +204,7 @@ async def _run_poll(hass: HomeAssistant, entry: ConfigEntry, runtime: dict) -> N
     if changed:
         await _save_store(runtime)
 
+    offline_list = scanner.offline_summary(snap)
     runtime["summary"] = {
         "known_count": len(runtime["known"]),
         "current_count": current_count,
@@ -213,6 +214,9 @@ async def _run_poll(hass: HomeAssistant, entry: ConfigEntry, runtime: dict) -> N
         "watched": scanner.parse_list(entry.options.get(CONF_WATCH_OFFLINE, "")),
         "excluded": scanner.parse_list(entry.options.get(CONF_EXCLUDE_NEW, "")),
         "offline_after_min": _offline_after_s(entry) // 60,
+        # podsumowanie dla karty dashboard (patrz dashboard/podsumowanie.yaml)
+        "urzadzenia_offline": len(offline_list),
+        "lista_offline": offline_list,
         "last_error": None,
     }
     _refresh_views(runtime, devices=True)
