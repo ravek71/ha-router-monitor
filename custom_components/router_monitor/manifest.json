@@ -1,0 +1,12 @@
+{
+  "domain": "router_monitor",
+  "name": "Router Monitor",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [],
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "requirements": ["librouteros>=3.0.0"],
+  "single_config_entry": false,
+  "version": "1.0.0"
+}

@@ -1,0 +1,112 @@
+# =====================================================================
+#  ROUTER MONITOR - alerty push (nowe urzadzenie / offline / powrot)
+#  Zrodlo zdarzen: custom integracja "router_monitor" (folder
+#  ha/router_monitor). Integracja sama filtruje urzadzenia:
+#   - NOWE urzadzenia: alarmuja wszystkie POZA czarna lista (exclude_new)
+#   - OFFLINE: alarmuja TYLKO urzadzenia z listy obserwacji (watch_offline)
+#  wiec te automacje sa tylko "glosnikami" - bez dodatkowych warunkow.
+#
+#  INSTALACJA:
+#  1. Podmien notify.mobile_app_TWOJEJ_TELEFON na swoja encje powiadomen
+#     (Ustawienia -> Urzadzenia i uslugi -> Encje, filtr "notify").
+#  2. Wklej ponizsza sekcje do pliku automations.yaml (pod klucz
+#     "automation:") LUB jako package. PoWynczne kazda automatyzacje
+#     mozna rowniez wklejac przez UI ("Edytuj w YAML"), poczynajac
+#     od "alias:" (bez "- id:").
+#  3. Stare automatyzacje v1 (id: monitorowanie_wyciszenie_po_starcie
+#     oraz nowe_urzadzenie_w_sieci) sa JUZ NIEPOTRZEBNE - wylacz je i usun,
+#     razem z pomocnikiem input_boolean.monitorowanie_nowych_urzadzen.
+#     Patch device_tracker integracji tomaae rowniez mozna usunac.
+#
+#  UWAGA: pierwsze polowanie integracji po instalacji jest calkowicie
+#  ciche (tylko zapisuje aktualny stan sieci) - zero pushow na starcie.
+# =====================================================================
+
+automation:
+  # -------------------------------------------------------------------
+  # 1) Nowe urzadzenie w sieci (nowa dzierawa DHCP lub potwierdzony ARP)
+  # -------------------------------------------------------------------
+  - id: router_monitor_nowe_urzadzenie
+    alias: Router Monitor - nowe urzadzenie w sieci
+    description: >-
+      Push, gdy integracja router_monitor wykryje urzadzenie, ktorego
+      MAC nigdy wczesniej nie byl widywany (albo potwierdzil sie
+      w dwoch pollach). Czarna lista integracji wycisza wybrane
+      urzadzenia.
+    mode: queued
+    max: 10
+    max_exceeded: silent
+    trigger:
+      - platform: event
+        event_type: router_monitor_new_device
+    action:
+      - action: notify.mobile_app_TWOJEJ_TELEFON
+        data:
+          title: "Nowe urzadzenie w sieci"
+          message: >-
+            {%- set d = trigger.event.data -%}
+            {{ 'Wykryto: ' ~ (d.get('name') or d.get('mac') or '?') }}
+            {{ ' [MAC ' ~ (d.get('mac') or '?') ~ ']' }}
+            {{ ', IP ' ~ (d.get('ip') or '?') }}
+            {{ ', siec: ' ~ (d.get('network') or '?') }}
+          # opcjonalnie: trwale powiadomienie w UI HA (dzwonek),
+          # gdyby push sie nie wyswietlil - odkomentuj:
+          # - action: notify.persistent_notification
+          #   data:
+          #     title: "Nowe urzadzenie w sieci"
+          #     message: >-
+          #       {{ trigger.event.data.get('name')
+          #          or trigger.event.data.get('mac') }}
+          #       [{{ trigger.event.data.get('mac') }}]
+
+  # -------------------------------------------------------------------
+  # 2) Urzadzenie z listy obserwacji rozlaczzone (offline)
+  # -------------------------------------------------------------------
+  - id: router_monitor_urzadzenie_offline
+    alias: Router Monitor - urzadzenie rozlaczone
+    description: >-
+      Push, gdy urzadzenie z listy obserwacji (watch_offline) nie byl
+      widywany przez router ponad prog (domyslnie 18 min) lub zniknelo
+      z tablic DHCP/ARP.
+    mode: queued
+    max: 10
+    max_exceeded: silent
+    trigger:
+      - platform: event
+        event_type: router_monitor_device_offline
+    action:
+      - action: notify.mobile_app_TWOJEJ_TELEFON
+        data:
+          title: "Urzadzenie rozlaczone"
+          message: >-
+            {%- set d = trigger.event.data -%}
+            {{ (d.get('name') or d.get('mac') or '?') ~ ' [MAC ' ~ (d.get('mac') or '?') ~ ']' }}
+            {%- if d.get('last_seen_h') %}
+            {{ ' - ostatni kontakt ' ~ d.get('last_seen_h') ~ ' h temu' }}
+            {%- else %}
+            {{ ' - brak dzierawy DHCP i wpisu ARP' }}
+            {%- endif %}
+            {{ ', siec ' ~ (d.get('network') or '?') ~ ', IP ' ~ (d.get('ip') or '?') }}
+
+  # -------------------------------------------------------------------
+  # 3) Urzadzenie po alarce offline znow zyje (opcjonalne, ale polecone)
+  # -------------------------------------------------------------------
+  - id: router_monitor_urzadzenie_online
+    alias: Router Monitor - urzadzenie znow w sieci
+    description: >-
+      Push, gdy urzadzenie, o ktorym wczesnie alertowalismy rozlaczenie,
+      znow odpowiada routerowi.
+    mode: queued
+    max: 10
+    max_exceeded: silent
+    trigger:
+      - platform: event
+        event_type: router_monitor_device_online
+    action:
+      - action: notify.mobile_app_TWOJEJ_TELEFON
+        data:
+          title: "Urzadzenie znow w sieci"
+          message: >-
+            {%- set d = trigger.event.data -%}
+            {{ (d.get('name') or d.get('mac') or '?') ~ ' znow dostepny' }}
+            {{ ' (siec ' ~ (d.get('network') or '?') ~ ', IP ' ~ (d.get('ip') or '?') ~ ')' }}

@@ -1,0 +1,36 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Router Monitor - polaczenie z MikroTik",
+        "description": "Podaj dane logowania do routera. Zalecane konto tylko do odczytu (np. check_api).",
+        "data": {
+          "host": "Adres IP routera",
+          "port": "Port API",
+          "username": "Uzytkownik",
+          "password": "Haslo"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nie udalo sie polaczyc z routerem. Sprawdz adres, port, login i haslo."
+    },
+    "abort": {
+      "already_configured": "Ten router jest juz skonfigurowany."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Router Monitor - listy i progi",
+        "description": "Kazdy wpis listy to MAC (z dwukropkiem, np. AA:BB:CC:DD:EE:FF) lub fragment nazwy/IP (dopasowanie czesciowe). Czarna lista wycisza alarmy o NOWYCH urzadzeniach. Lista obserwacji decyduje, o KTORYCH urzadzeniach dostaniesz alarm ROZLCZENIA.",
+        "data": {
+          "exclude_new": "Czarna lista (nie alertuj o tych nowych urzadzeniach)",
+          "watch_offline": "Lista obserwacji (alertuj, gdy te urzadzenia rozlaca sie)",
+          "offline_after_min": "Uznaj za rozlaczone po minutach braku kontaktu",
+          "poll_interval": "Interwal odpytywania routera (sekundy)"
+        }
+      }
+    }
+  }
+}

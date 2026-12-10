@@ -1,0 +1,122 @@
+# router_monitor
+
+Custom integracja Home Assistant do monitorowania urzadzen w sieciach
+MikroTik (LAN / IoT / GUEST): alarmy push o NOWYCH urzadzeniach oraz o
+urzadzeniach z listy obserwacji, ktore sie rozlaczily.
+
+Wykrywanie dzieje sie bezposrednio po API routera (wylycznie odczyt, na
+koncie tylko-do-odczytu typu `check_api`). Zero zmian w konfiguracji
+routera, zero processow zewnetrznych - cala logika zyje w Home Assistant.
+
+## Funkcje
+
+- Zdarzenia integracji (kazde mozna podlaczyc pod wlasna automatyzacje):
+  - `router_monitor_new_device` - nowe urzadzenie w sieci,
+  - `router_monitor_device_offline` - urzadzenie z listy obserwacji
+    rozlaczyl sie,
+  - `router_monitor_device_online` - urzadzenie po alarce offline znow zyje.
+- NOWE urzadzenia: alarmuja wszystkie poza czarna lista (`exclude_new`).
+- OFFLINE: alarmuja tylko urzadzenia z listy obserwacji (`watch_offline`),
+  domyslnie po 18 minutach bez kontaktu.
+- Pierwsze polowanie po instalacji jest calkowicie ciche (baseline), wiec
+  po restarcie HA nie ma burzy powiadomien.
+- Pamiec znanych MAC-ow trwala (`.storage/router_monitor_<entry_id>`);
+  powrot znanego urzadzenia nie jest traktowany jako nowe.
+- Urzadzenia widoczne tylko w tabeli ARP sa potwierdzane w dwoch pollach
+  (ochrona przed "duchami" ARP).
+- Encja diagnostyczna "Status monitorowania" (liczba urzadzen, ostatnie
+  zdarzenia, blad polaczenia).
+
+## Instalacja przez HACS (zalecana)
+
+1. HACS -> trzy kropki w prawym gornym rogu -> **Custom repositories**.
+2. URL: `https://github.com/<twoj-login>/ha-router-monitor` (albo wlasciwy
+   URL tego repozytorium), kategoria: **Integration**, przycisk ADD.
+3. Na liscie integracji wyszukaj **Router Monitor** -> Download -> Install.
+4. **Restart Home Assistant** (Ustawienia -> System -> Restart).
+5. Ustawienia -> Urzadzenia i uslugi -> Dodaj integracje -> "Router Monitor":
+   host i port API routera, login i haslo konta tylko-do-odczytu.
+   Integracja weryfikuje polaczenie przed zapisem.
+6. Odczekaj ~1 min (pierwsze, ciche polowanie).
+
+## Instalacja reczna (bez HACS)
+
+Skopiuj folder `custom_components/router_monitor` do
+`/config/custom_components/router_monitor` na serwerze HA (np. przez
+Studio Code Server) i zrestartuj HA. Struktura docelowa:
+
+```
+/config/custom_components/router_monitor/
+    __init__.py
+    config_flow.py
+    const.py
+    manifest.json
+    scanner.py
+    sensor.py
+    translations/
+        pl.json
+        en.json
+```
+
+## Opcje integracji (UI)
+
+- `exclude_new` - czarna lista: te urzadzenia NIE beda alertowane jako nowe.
+- `watch_offline` - lista obserwacji: tylko o tych bedzie alarm OFFLINE.
+- `offline_after_min` - prog braku kontaktu (domyslnie 18).
+- `poll_interval` - interwal odpytywania routera (domyslnie 60 s).
+
+Format list: przecinki lub Enter jako separator.
+
+- wpis z dwukropkiem (np. `AA:BB:CC:DD:EE:FF`) = dokladny MAC,
+- pozostale wpisy = dopasowanie czesciowe po nazwie / IP / komentarzu /
+  interfejsie (bez wzgledu na wielkosc liter).
+
+Przyklad watchlisty: `serwer, drukarka, camera`
+Przyklad czarnej listy: `telefon-goscia` (urzadzenia z randomizowanym MAC).
+
+Uwaga o progu 18 min: gdy lease-time DHCP rowny jest 30 min, zdrowy klient
+odnawia dzierawe co ~15 min, wiec `last-seen` nie przekracza ~15 min i
+prog 18 min jest najnizszym rzetelnym progiem. Jesli skrocisz lease-time
+na routerze (np. do 10 min), mozna ustalic prog 8 min.
+
+## Automacje
+
+Gotowe automatyzacje push (nowe urzadzenie / offline / powrot):
+[`automations/router_monitor_alerty.yaml`](automations/router_monitor_alerty.yaml).
+
+Wymagaja podmiany `notify.mobile_app_TWOJEJ_TELEFON` na wlasna encje
+powiadomien. Filtrowanie urzadzen odbywa sie w samej integracji (opcje),
+automacje sa tylko "glosnikami".
+
+## Jak to dziala
+
+- Zrodlo glowne: dzierawy DHCP (MAC, IP, nazwa, `last-seen`, interfejs
+  serwera DHCP -> etykieta sieci LAN/IoT/GUEST). Tabela ARP uzupelnia
+  urzadzenia ze statycznym IP.
+- Offline sygnal 1 (`stale_lease`): dzierawa istnieje, ale `last-seen`
+  przekracza prog.
+- Offline sygnal 2 (`no_lease_no_arp`): urzadzenie zniknelo z obu tablic.
+- Powrot kasuje flage alarmu i wysyila `device_online`; alarm offline
+  nigdy sie nie dubluje.
+- Cala logika jest w `scanner.py`, bez zaleznosci od Home Assistant
+  (mozna ja testowac lokalnie).
+
+## Wersjonowanie i aktualizacje
+
+Integracja wersjonowana tagami git (`vX.Y.Z`) i kluczem `version` w
+`manifest.json`. Przy aktualizacji: oba podbic i wypchnac tag - HACS
+pozniej zaproponuje aktualizacje.
+
+## Bezpieczenstwo
+
+Integracja wykonuje wylcznie komendy odczytu:
+
+```
+/ip/dhcp-server/lease/print
+/ip/arp/print
+/ip/dhcp-server/print
+/system/resource/print
+```
+
+Nie zmienia absolutnie niczego na routerze. Dane logowania trzymane sa
+w config entry Home Assistant (nigdy w repozytorium).

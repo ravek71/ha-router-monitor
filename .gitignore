@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Srodowiska wirtualne
+.venv/
+venv/
+
+# Pliki sredowisk/IDE
+.idea/
+.vscode/
+
+# Zalezne od srodowiska: config z danymi logowania nigdy do repo
+config.json
