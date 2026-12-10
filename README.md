@@ -16,8 +16,9 @@ routera, zero processow zewnetrznych - cala logika zyje w Home Assistant.
     rozlaczyl sie,
   - `router_monitor_device_online` - urzadzenie po alarce offline znow zyje.
 - NOWE urzadzenia: alarmuja wszystkie poza czarna lista (`exclude_new`).
-- OFFLINE: alarmuja tylko urzadzenia z listy obserwacji (`watch_offline`),
-  domyslnie po 18 minutach bez kontaktu.
+- OFFLINE: alarm domyslnie po 18 minutach bez kontaktu. Pusta lista
+  obserwacji = alarm dla WSZYSTKICH urzadzen; pojedyncze urzadzenia
+  wyciszasz przelacznikiem `Monitorowanie` na karcie urzadzenia.
 - Pierwsze polowanie po instalacji jest calkowicie ciche (baseline), wiec
   po restarcie HA nie ma burzy powiadomien.
 - Pamiec znanych MAC-ow trwala (`.storage/router_monitor_<entry_id>`);
@@ -73,7 +74,9 @@ Studio Code Server) i zrestartuj HA. Struktura docelowa:
 ## Opcje integracji (UI)
 
 - `exclude_new` - czarna lista: te urzadzenia NIE beda alertowane jako nowe.
-- `watch_offline` - lista obserwacji: tylko o tych bedzie alarm OFFLINE.
+- `watch_offline` - lista obserwacji; PUSTA lista = alarm OFFLINE dla
+  wszystkich urzadzen (domyslnie). Wpis na liscie zaweza alerty offline
+  tylko do pasujacych urzadzen.
 - `offline_after_min` - prog braku kontaktu (domyslnie 18).
 - `poll_interval` - interwal odpytywania routera (domyslnie 60 s).
 
@@ -150,12 +153,17 @@ znow beda alerty zgodnie z listami. Urzadzenia przemianowane wlasnie w UI
 
 ## Automacje
 
-Gotowe automatyzacje push (nowe urzadzenie / offline / powrot):
-[`automations/router_monitor_alerty.yaml`](automations/router_monitor_alerty.yaml).
+Proste automatyzacje push (3 zdarzenia 1:1):
+[`automations/router_monitor_alerty.yaml`](automations/router_monitor_alerty.yaml):
 
-Wymagaja podmiany `notify.mobile_app_TWOJEJ_TELEFON` na wlasna encje
-powiadomien. Filtrowanie urzadzen odbywa sie w samej integracji (opcje),
-automacje sa tylko "glosnikami".
+1. nowe urzadzenie -> push na telefon,
+2. urzadzenie monitorowane stalo sie OFFLINE -> push,
+3. urzadzenie monitorowanie wrocilo ONLINE -> push.
+
+Wyciszanie dziala w integracji: urzadzenie z wlaczonym przelacznikiem
+`Monitorowanie` nie generuje zdarzen `new_device` / `device_offline`,
+wiec automatyzacje nie potrzebuja zadnych warunkow. Wymagaja podmiany
+`notify.mobile_app_TWOJEJ_TELEFON` na wlasna encje powiadomien.
 
 ## Jak to dziala
 

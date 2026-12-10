@@ -23,10 +23,10 @@
     "step": {
       "init": {
         "title": "Router Monitor - listy i progi",
-        "description": "Kazdy wpis listy to MAC (z dwukropkiem, np. AA:BB:CC:DD:EE:FF) lub fragment nazwy/IP (dopasowanie czesciowe). Czarna lista wycisza alarmy o NOWYCH urzadzeniach. Lista obserwacji decyduje, o KTORYCH urzadzeniach dostaniesz alarm ROZLCZENIA.",
+        "description": "Kazdy wpis listy to MAC (z dwukropkiem, np. AA:BB:CC:DD:EE:FF) lub fragment nazwy/IP (dopasowanie czesciowe). Czarna lista wycisza alarmy o NOWYCH urzadzeniach. Pusta lista obserwacji = alarm ROZLCZENIA dla wszystkich urzadzen; pojedyncze urzadzenia wyciszasz przelacznikiem Monitorowanie na jego karcie.",
         "data": {
           "exclude_new": "Czarna lista (nie alertuj o tych nowych urzadzeniach)",
-          "watch_offline": "Lista obserwacji (alertuj, gdy te urzadzenia rozlaca sie)",
+          "watch_offline": "Lista obserwacji (pusta = wszystkie urzadzenia)",
           "offline_after_min": "Uznaj za rozlaczone po minutach braku kontaktu",
           "poll_interval": "Interwal odpytywania routera (sekundy)"
         }

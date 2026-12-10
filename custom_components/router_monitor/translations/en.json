@@ -23,10 +23,10 @@
     "step": {
       "init": {
         "title": "Router Monitor - lists and thresholds",
-        "description": "Each list entry is a MAC (with colons, e.g. AA:BB:CC:DD:EE:FF) or a name/IP fragment (partial match). The blacklist silences NEW device alerts. The watch list decides which devices trigger an OFFLINE alert.",
+        "description": "Each list entry is a MAC (with colons, e.g. AA:BB:CC:DD:EE:FF) or a name/IP fragment (partial match). The blacklist silences NEW device alerts. An empty watch list means an OFFLINE alert for ALL devices; mute individual devices with the Monitorowanie switch on the device card.",
         "data": {
           "exclude_new": "Blacklist (do not alert about these new devices)",
-          "watch_offline": "Watch list (alert when these devices go offline)",
+          "watch_offline": "Watch list (empty = all devices)",
           "offline_after_min": "Treat as offline after this many minutes without contact",
           "poll_interval": "Router polling interval (seconds)"
         }

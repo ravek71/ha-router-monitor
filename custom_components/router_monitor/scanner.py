@@ -274,6 +274,8 @@ def detect_changes(
       changed - True gdy 'known' zmienil strukture (zapis do Store).
 
     exclude_new / watch_offline moga byc lista lub surowym tekstem (parse_list).
+    watch_offline: PUSTA lista = alarm offline dla wszystkich urzadzen;
+    niepusta = tylko dla pasujacych wpisow.
     baseline=True => pierwsze uruchomienie: tylko zapisujemy stan, bez alarmow.
     muted - zbior MAC-ow wyciszonych przelacznikiem w UI: dla nich nie generujemy
     alarmow 'nowe urzadzenie' ani 'offline' (i nie ustawiamy flagi offline_alerted,
@@ -349,7 +351,8 @@ def detect_changes(
             ls = dev.get("last_seen_s")
             # dzierawa jest, ale router dawno jej nie widzial -> offline
             if ls is not None and ls > offline_after_s and not _is_fresh(dev, offline_after_s):
-                if not baseline and matches(watch_specs, dev) and mac not in muted:
+                # pusta watchlista = alarm dla wszystkich urzadzen
+                if not baseline and (not watch_specs or matches(watch_specs, dev)) and mac not in muted:
                     k["offline_alerted"] = True
                     changed = True
                     events.append((EVENT_DEVICE_OFFLINE, {
@@ -368,7 +371,8 @@ def detect_changes(
             # realnie zniknal (wygasla dzierawa / brak ARP) -> offline (backstop)
             pseudo = {"mac": mac, "ip": k.get("last_ip", ""), "name": k.get("last_name", ""),
                       "comment": "", "interface": ""}
-            if not baseline and matches(watch_specs, pseudo) and mac not in muted:
+            # pusta watchlista = alarm dla wszystkich urzadzen
+            if not baseline and (not watch_specs or matches(watch_specs, pseudo)) and mac not in muted:
                 k["offline_alerted"] = True
                 changed = True
                 events.append((EVENT_DEVICE_OFFLINE, {
