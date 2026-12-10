@@ -26,9 +26,10 @@ routera, zero processow zewnetrznych - cala logika zyje w Home Assistant.
   (ochrona przed "duchami" ARP).
 - Kazde urzadzenie widoczne w routerze ma wlasna **karte urzadzenia** w HA:
   encje sensor (stan `online`/`offline` + atrybuty IP, MAC, nazwa, siec,
-  zrodlo, komentarz, interfejs, czas ostatniego kontaktu) oraz przelacznik
-  `Monitorowanie` wyciszajacy alerty tego urzadzenia (patrz: Karta urzadzenia
-  i przelacznik monitorowania).
+  zrodlo, komentarz, interfejs, czas ostatniego kontaktu), sensory-detale
+  (IP, MAC, komentarz, interfejs, ostatni kontakt widoczne od razu na
+  karcie) oraz przelacznik `Monitorowanie` wyciszajacy alerty tego
+  urzadzenia (patrz: Karta urzadzenia i przelacznik monitorowania).
 - Encja diagnostyczna "Status monitorowania" (liczba urzadzen, ostatnie
   zdarzenia, blad polaczenia).
 
@@ -102,6 +103,11 @@ wlasna encje sensor `sensor.<nazwa>`:
   (`dhcp`/`arp`), `komentarz`, `interfejs`, `monitorowane` (czy przelacznik
   nie wyciszyl alarmow) oraz `ostatni_kontakt_s` (tylko dla dzieraw DHCP -
   liczba sekund od ostatniego kontaktu).
+- **sensory-detale**: obok sensora statusu kazde urzadzenie dostaje rowniez
+  5 encji (`Adres IP`, `Adres MAC`, `Komentarz`, `Interfejs`, `Ostatni
+  kontakt`), ktorych stanem jest wartosc danego pola - dzieki temu pelne
+  dane sa widoczne od razu na karcie urzadzenia (patrz: Karta urzadzenia
+  i przelacznik monitorowania).
 
 Encje sa synchronizowane z kazdym pollingu: urzadzenie, ktore zniknie z
 widza routera, traci encje (czyste usuniecie z platformy i rejestru, bez
@@ -125,6 +131,11 @@ Kazde urzadzenie ma w Home Assistant wlasna **karte urzadzenia**
   `configuration_url` do routera;
 - **encje sensor** - status `online`/`offline` z pelnymi atrybutami
   (patrz: Encje urzadzen);
+- **sensory-detale** - `Adres IP`, `Adres MAC`, `Komentarz`, `Interfejs`
+  oraz `Ostatni kontakt`: kazdy jako osobny wiersz na karcie (nazwa +
+  wartosc), wiec pelne dane sa widoczne bez klikania w encje. Puste pola
+  pokazuja `brak`, a `Ostatni kontakt` w formacie `45s` / `14 min` /
+  `3h 12min` / `2d 5h` (dla wpism tylko z tabeli ARP: `brak danych`);
 - **przelacznik `Monitorowanie`** - wylaczenie go wycisza alerty tego
   urzadzenia (`router_monitor_new_device` i `router_monitor_device_offline`);
   encja sensor i jej status zostaja widoczne. Stan przelacznika jest

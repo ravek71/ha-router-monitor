@@ -75,6 +75,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # migawka urzadzen dla encji HA + mechanizm ich synchronizacji
         "devices": {},
         "device_entities": {},
+        "detail_entities": {},
         "devices_cb": None,
         "add_entities": None,
         # przelaczniki wyciszajace alerty urzadzen (persystencja w Store)

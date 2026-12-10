@@ -24,8 +24,20 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
 from .entities import build_device_info
+from .scanner import format_age_s
 
 LOGGER = logging.getLogger(__name__)
+
+# Sensory-detale: (suffix unique_id, nazwa, ikona, pole migawki).
+# Kazdy pokazuje na karcie urzadzenia jeden wiersz "nazwa + wartosc", wiec
+# pelne dane sa widoczne bez klikania w encje.
+DETAIL_SPECS = (
+    ("_ip", "Adres IP", "mdi:network", "ip"),
+    ("_mac", "Adres MAC", "mdi:fingerprint", "mac"),
+    ("_comment", "Komentarz", "mdi:text", "comment"),
+    ("_interface", "Interfejs", "mdi:ethernet", "interface"),
+    ("_contact", "Ostatni kontakt", "mdi:clock-outline", "last_seen_s"),
+)
 
 
 async def async_setup_entry(
@@ -53,12 +65,18 @@ async def async_setup_entry(
 
 @callback
 def _sync_device_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Utrzymuje zestaw encji urzadzen zgodny z migawka runtime["devices"]."""
+    """Utrzymuje zestaw encji urzadzen zgodny z migawka runtime["devices"].
+
+    Dla kazdego urzadzenia zarzadza glownym sensorem (status) oraz zestawem
+    sensory-detali (IP, MAC, komentarz, interfejs, ostatni kontakt), dzieki
+    ktorym karta urzadzenia pokazuje pelne dane bez klikania w encje.
+    """
     runtime = hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if not runtime:
         return
     devices: dict = runtime.get("devices") or {}
     entities: dict = runtime.setdefault("device_entities", {})
+    details: dict = runtime.setdefault("detail_entities", {})
     registry = er.async_get(hass)
     dev_reg = dr.async_get(hass)
 
@@ -69,26 +87,44 @@ def _sync_device_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
         ent = entities.pop(mac)
         if ent.entity_id is not None:
             registry.async_remove(ent.entity_id)
+    for mac in [m for m in details if m not in devices]:
+        for ent in details.pop(mac):
+            if ent.entity_id is not None:
+                registry.async_remove(ent.entity_id)
 
-    # 2) encje dla nowo widzianych urzadzen (pomijamy wylaczone przez usera)
+    # 2) encje dla nowo widzianych urzadzen. Szanujemy wylaczenia z UI, ale
+    #    kazda encje osobno - wylaczenie jednego detalu nie blokuje reszty.
     add_cb = runtime.get("add_entities")
-    new_macs: list[str] = []
+    new_ents: list = []
+    fresh: set[str] = set()
     for mac in devices:
-        if mac in entities:
-            continue
-        if _registry_entry_disabled(registry, entry, mac):
-            continue
-        new_macs.append(mac)
-    if add_cb is not None and new_macs:
-        new_ents = [RouterMonitorDeviceSensor(entry, m) for m in new_macs]
-        for m, ent in zip(new_macs, new_ents):
-            entities[m] = ent
+        if mac not in entities:
+            main = RouterMonitorDeviceSensor(entry, mac)
+            if not _is_disabled(registry, "sensor", main._attr_unique_id):
+                entities[mac] = main
+                new_ents.append(main)
+                fresh.add(mac)
+        have = {e._attr_unique_id for e in details.get(mac, [])}
+        det: list = []
+        for suffix, name, icon, field in DETAIL_SPECS:
+            d = RouterMonitorDetailSensor(entry, mac, suffix, name, icon, field)
+            if d._attr_unique_id in have:
+                continue
+            if _is_disabled(registry, "sensor", d._attr_unique_id):
+                continue
+            det.append(d)
+            new_ents.append(d)
+            fresh.add(mac)
+        if det:
+            details[mac] = details.get(mac, []) + det
+    if add_cb is not None and new_ents:
         add_cb(new_ents)
 
     # 3) odswiez istniejace encje (ich dane sa czytane na zycwo z migawki).
     #    Nowo dodane w tej synchronizacji pomijamy - dostana stan przy dodawaniu,
     #    a ich wpisy w rejestrze moga jeszcze nie istniec.
-    fresh = set(new_macs)
+    for mac in devices:
+        _sync_device_name(dev_reg, mac, devices.get(mac))
     for mac, ent in list(entities.items()):
         if mac in fresh:
             continue
@@ -99,8 +135,29 @@ def _sync_device_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
             # Kolejna synchronizacja decyduje, czy dodac ja ponownie.
             entities.pop(mac)
             continue
-        _sync_device_name(dev_reg, mac, devices.get(mac))
         ent.async_write_ha_state()
+    for mac, ents in list(details.items()):
+        if mac in fresh:
+            continue
+        alive: list = []
+        for e in ents:
+            if e.registry_entry is None or e.registry_entry.disabled:
+                continue  # wycieta/wylaczona encja: nie odswiezamy stanu
+            e.async_write_ha_state()
+            alive.append(e)
+        if alive:
+            details[mac] = alive
+        else:
+            details.pop(mac)
+
+
+def _is_disabled(registry: er.EntityRegistry, platform: str, unique_id: str) -> bool:
+    """Czy encja o tym unique_id zostala wylaczona w UI (szanujemy te decyzje)."""
+    entity_id = registry.async_get_entity_id(DOMAIN, platform, unique_id)
+    if entity_id is None:
+        return False
+    reg = registry.async_get(entity_id)
+    return bool(reg is not None and reg.disabled)
 
 
 def _sync_device_name(dev_reg: dr.DeviceRegistry, mac: str, data: dict | None) -> None:
@@ -117,19 +174,6 @@ def _sync_device_name(dev_reg: dr.DeviceRegistry, mac: str, data: dict | None) -
             dev_reg.async_update_device(dev.id, name=name)
     except Exception:  # noqa: BLE001
         LOGGER.debug("Nie udalo sie zaktualizowac nazwy urzadzenia (%s)", mac, exc_info=True)
-
-
-def _registry_entry_disabled(
-    registry: er.EntityRegistry, entry: ConfigEntry, mac: str
-) -> bool:
-    """Czy encja dla tego MAC-a zostala wylaczona w UI (szanujemy te decyzje)."""
-    entity_id = registry.async_get_entity_id(
-        DOMAIN, "sensor", f"{entry.entry_id}_{mac}"
-    )
-    if entity_id is None:
-        return False
-    reg = registry.async_get(entity_id)
-    return bool(reg is not None and reg.disabled)
 
 
 class RouterMonitorStatusSensor(SensorEntity):
@@ -266,6 +310,70 @@ class RouterMonitorDeviceSensor(SensorEntity):
         if runtime.get("device_entities", {}).get(self._mac) is not self:
             # Encje wycieto z migawki zanim zdazyla sie dodac (race z usunieciem).
             # Usuwamy ja po zakonczeniu dodawania - nie przerywamy trwajacego flow.
+            self.hass.async_create_task(self._async_remove_self())
+            return
+        self.async_write_ha_state()
+
+    async def _async_remove_self(self) -> None:
+        """Samousuniecie encji, ktorej dodanie wrocilo po usunieciu z migawki."""
+        if self.hass is None or self.entity_id is None:
+            return
+        er.async_get(self.hass).async_remove(self.entity_id)
+
+
+class RouterMonitorDetailSensor(SensorEntity):
+    """Pojedynczy detal urzadzenia (IP / MAC / komentarz / interfejs / kontakt).
+
+    Stan encji to wartosc danego pola z migawki pollingu, wiec na karcie
+    urzadzenia jest od razu widoczny jako wiersz "nazwa + wartosc" (bez
+    klikania w encje). Encja jest podpieta do tej samej karty co sensor
+    statusu.
+    """
+
+    _attr_should_poll = False
+
+    def __init__(
+        self,
+        entry: ConfigEntry,
+        mac: str,
+        suffix: str,
+        name: str,
+        icon: str,
+        field: str,
+    ) -> None:
+        self._entry = entry
+        self._mac = mac
+        self._field = field
+        self._attr_name = name
+        self._attr_icon = icon
+        self._attr_unique_id = f"{entry.entry_id}_{mac}{suffix}"
+
+    def _runtime(self) -> dict:
+        return self.hass.data.get(DOMAIN, {}).get(self._entry.entry_id, {})
+
+    def _data(self) -> dict | None:
+        """Najswiezsza migawka urzadzenia (None, gdy znika z widza routera)."""
+        return (self._runtime().get("devices") or {}).get(self._mac)
+
+    @property
+    def device_info(self) -> dr.DeviceInfo:
+        return build_device_info(self._entry, self._mac, self._data())
+
+    @property
+    def native_value(self) -> str:
+        data = self._data() or {}
+        if self._field == "last_seen_s":
+            return format_age_s(data.get("last_seen_s"))
+        value = data.get(self._field)
+        if value is None or value == "":
+            return "brak"
+        return str(value)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        runtime = self._runtime()
+        if self not in (runtime.get("detail_entities", {}).get(self._mac) or []):
+            # Encje wycieto z migawki zanim zdazyla sie dodac (race z usunieciem).
             self.hass.async_create_task(self._async_remove_self())
             return
         self.async_write_ha_state()

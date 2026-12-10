@@ -83,6 +83,25 @@ def _lease_name(lease: dict) -> str:
     return hn or "?"
 
 
+def format_age_s(seconds: Any) -> str:
+    """Ludzki format wieku rekordu (np. '45s', '14 min', '3h 12min', '2d 5h').
+
+    Czysta logika prezentacji - testowalna lokalnie bez Home Assistant.
+    """
+    if seconds is None:
+        return "brak danych"
+    seconds = int(seconds)
+    if seconds < 0:
+        seconds = 0
+    if seconds < 60:
+        return f"{seconds}s"
+    if seconds < 3600:
+        return f"{seconds // 60} min"
+    if seconds < 86400:
+        return f"{seconds // 3600}h {(seconds % 3600) // 60}min"
+    return f"{seconds // 86400}d {(seconds % 86400) // 3600}h"
+
+
 def parse_list(text: Any) -> list[str]:
     """'a, b; c' -> ['a', 'b', 'c'] (lowercase, pomija puste)."""
     if not text:
