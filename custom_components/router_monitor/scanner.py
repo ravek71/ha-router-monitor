@@ -245,6 +245,7 @@ def detect_changes(
     watch_offline: Any,
     offline_after_s: int,
     baseline: bool,
+    muted: Any = frozenset(),
 ) -> tuple[list[tuple[str, dict]], bool]:
     """Porownuje persistentzny 'known' z biezacym 'current'.
 
@@ -255,10 +256,15 @@ def detect_changes(
 
     exclude_new / watch_offline moga byc lista lub surowym tekstem (parse_list).
     baseline=True => pierwsze uruchomienie: tylko zapisujemy stan, bez alarmow.
+    muted - zbior MAC-ow wyciszonych przelacznikiem w UI: dla nich nie generujemy
+    alarmow 'nowe urzadzenie' ani 'offline' (i nie ustawiamy flagi offline_alerted,
+    wiec po odkyciszeniu urzadzenie znow regularnie alarmuje). Powrot 'online' nie
+    jest wyciszany (zamyka pete po wczesniejszym alaromie offline).
     """
     now = int(time.time())
     exclude_specs = exclude_new if isinstance(exclude_new, list) else parse_list(exclude_new)
     watch_specs = watch_offline if isinstance(watch_offline, list) else parse_list(watch_offline)
+    muted = set(muted) if muted else set()
 
     events: list[tuple[str, dict]] = []
     changed = False
@@ -281,8 +287,8 @@ def detect_changes(
                 "pending_arp": dev["source"] == "arp" and not baseline,
             }
             changed = True
-            # Nowe urzadzenie -> alarm (poza baseline / czarna lista / ARP do potwierdzenia)
-            if not baseline and not matches(exclude_specs, dev):
+            # Nowe urzadzenie -> alarm (poza baseline / czarna lista / wyciszenie / ARP do potwierdzenia)
+            if not baseline and not matches(exclude_specs, dev) and mac not in muted:
                 if dev["source"] == "dhcp":
                     events.append((EVENT_NEW_DEVICE, {
                         "mac": mac, "ip": dev["ip"], "name": dev["name"],
@@ -300,7 +306,7 @@ def detect_changes(
             if k.get("pending_arp"):
                 k["pending_arp"] = False
                 changed = True
-                if not baseline and not matches(exclude_specs, dev):
+                if not baseline and not matches(exclude_specs, dev) and mac not in muted:
                     events.append((EVENT_NEW_DEVICE, {
                         "mac": mac, "ip": dev["ip"], "name": dev["name"],
                         "interface": dev["interface"], "source": dev["source"], "network": net,
@@ -324,7 +330,7 @@ def detect_changes(
             ls = dev.get("last_seen_s")
             # dzierawa jest, ale router dawno jej nie widzial -> offline
             if ls is not None and ls > offline_after_s and not _is_fresh(dev, offline_after_s):
-                if not baseline and matches(watch_specs, dev):
+                if not baseline and matches(watch_specs, dev) and mac not in muted:
                     k["offline_alerted"] = True
                     changed = True
                     events.append((EVENT_DEVICE_OFFLINE, {
@@ -343,7 +349,7 @@ def detect_changes(
             # realnie zniknal (wygasla dzierawa / brak ARP) -> offline (backstop)
             pseudo = {"mac": mac, "ip": k.get("last_ip", ""), "name": k.get("last_name", ""),
                       "comment": "", "interface": ""}
-            if not baseline and matches(watch_specs, pseudo):
+            if not baseline and matches(watch_specs, pseudo) and mac not in muted:
                 k["offline_alerted"] = True
                 changed = True
                 events.append((EVENT_DEVICE_OFFLINE, {

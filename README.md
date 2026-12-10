@@ -24,9 +24,11 @@ routera, zero processow zewnetrznych - cala logika zyje w Home Assistant.
   powrot znanego urzadzenia nie jest traktowany jako nowe.
 - Urzadzenia widoczne tylko w tabeli ARP sa potwierdzane w dwoch pollach
   (ochrona przed "duchami" ARP).
-- Kazde urzadzenie widoczne w routerze ma wlasna encje sensor:
-  stan `online`/`offline` + atrybuty IP, MAC, nazwa, siec, zrodlo,
-  komentarz, interfejs i czas ostatniego kontaktu (patrz: Encje urzadzen).
+- Kazde urzadzenie widoczne w routerze ma wlasna **karte urzadzenia** w HA:
+  encje sensor (stan `online`/`offline` + atrybuty IP, MAC, nazwa, siec,
+  zrodlo, komentarz, interfejs, czas ostatniego kontaktu) oraz przelacznik
+  `Monitorowanie` wyciszajacy alerty tego urzadzenia (patrz: Karta urzadzenia
+  i przelacznik monitorowania).
 - Encja diagnostyczna "Status monitorowania" (liczba urzadzen, ostatnie
   zdarzenia, blad polaczenia).
 
@@ -57,9 +59,11 @@ Studio Code Server) i zrestartuj HA. Struktura docelowa:
     __init__.py
     config_flow.py
     const.py
+    entities.py
     manifest.json
     scanner.py
     sensor.py
+    switch.py
     translations/
         pl.json
         en.json
@@ -95,8 +99,9 @@ wlasna encje sensor `sensor.<nazwa>`:
   `last-seen` przekrocyla prog `offline_after_min`; urzadzenia widoczne
   tylko w tabeli ARP sa `online`, dopuki sa w tabeli ARP;
 - **atrybuty**: `mac`, `ip`, `nazwa`, `siec` (LAN/IoT/GUEST), `zrodlo`
-  (`dhcp`/`arp`), `komentarz`, `interfejs` oraz `ostatni_kontakt_s`
-  (tylko dla dzieraw DHCP - liczba sekund od ostatniego kontaktu).
+  (`dhcp`/`arp`), `komentarz`, `interfejs`, `monitorowane` (czy przelacznik
+  nie wyciszyl alarmow) oraz `ostatni_kontakt_s` (tylko dla dzieraw DHCP -
+  liczba sekund od ostatniego kontaktu).
 
 Encje sa synchronizowane z kazdym pollingu: urzadzenie, ktore zniknie z
 widza routera, traci encje (czyste usuniecie z platformy i rejestru, bez
@@ -109,6 +114,28 @@ Urzadzenia i uslugi -> encja -> Wylacz), integracja nie przywroci jej
 automatycznie - szanujemy ta decyzje. Same *usuniecie* encji z UI nie jest
 trwale (kolejne polowanie ja odtworzy, bo zakladamy, ze kazde urzadzenie
 ma byc widoczne), wiec do wyciszania uzywaj wylaczenia, nie usuniecia.
+
+## Karta urzadzenia i przelacznik monitorowania
+
+Kazde urzadzenie ma w Home Assistant wlasna **karte urzadzenia**
+(Urzadzenia -> lista urzadzen), wyposazona w:
+
+- **Informacje o urzadzeniu**: nazwa odswiezana na zywo (z host-name
+  routera), producent `MikroTik`, model = siec (LAN/IoT/GUEST) oraz link
+  `configuration_url` do routera;
+- **encje sensor** - status `online`/`offline` z pelnymi atrybutami
+  (patrz: Encje urzadzen);
+- **przelacznik `Monitorowanie`** - wylaczenie go wycisza alerty tego
+  urzadzenia (`router_monitor_new_device` i `router_monitor_device_offline`);
+  encja sensor i jej status zostaja widoczne. Stan przelacznika jest
+  persystowany i przetrwa restart HA.
+
+Przelacznik dziala niezaleznie od list `exclude_new` / `watch_offline` -
+to najprostszy sposob na wyciszenie pojedynczego urzadzenia (np. goscia
+z randomizowanym MAC). Wyciszenie nie wplywa na detekcje - urzadzenie
+dalej jest ewidencjonowane w pamieci MAC-ow, wiec po wlaczeniu przelacznika
+znow beda alerty zgodnie z listami. Urzadzenia przemianowane wlasnie w UI
+(name_by_user) zachowuja wlasna nazwe karty.
 
 ## Automacje
 

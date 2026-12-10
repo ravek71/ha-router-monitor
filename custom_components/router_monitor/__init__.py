@@ -6,8 +6,9 @@ pamiecia MAC-ow i emituje zdarzenia:
   - router_monitor_device_offline  (urzadzenie z listy observation przestalo odpowiadac)
   - router_monitor_device_online   (urzadzenie po alarmie offline znow zywje)
 
-Kazde urzadzenie widoczne w routerze ma rowniez wlasna encje sensor
-(stan online/offline + atrybuty IP/MAC/nazwa) - patrz sensor.py.
+Kazde urzadzenie widoczne w routerze ma wlasna karte urzadzenia w HA:
+encje sensor (stan online/offline + atrybuty IP/MAC/nazwa) oraz przelacznik
+wyciszajacy alerty tego urzadzenia - patrz sensor.py i switch.py.
 
 Listy (czarna lista nowych / lista observation) konfigurowane sa w opcjach
 integracji (UI). Autoryzacja: istniejacy read-only user routera.
@@ -45,7 +46,7 @@ from .const import (
 
 LOGGER = logging.getLogger(__package__)
 
-PLATFORMS = ["sensor"]
+PLATFORMS = ["sensor", "switch"]
 
 
 # ---------------------------
@@ -64,6 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     store = Store(hass, key=f"{DOMAIN}_{entry.entry_id}", version=STORE_VERSION)
     stored = await store.async_load() or {}
     known: dict = stored.get("known", {})
+    muted: set = set(stored.get("muted", []))
 
     runtime: dict = {
         "known": known,
@@ -75,6 +77,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "device_entities": {},
         "devices_cb": None,
         "add_entities": None,
+        # przelaczniki wyciszajace alerty urzadzen (persystencja w Store)
+        "muted": muted,
+        "switch_entities": {},
+        "switches_cb": None,
+        "add_switches": None,
         "consecutive_failures": 0,
     }
     hass.data[DOMAIN][entry.entry_id] = runtime
@@ -160,6 +167,7 @@ async def _run_poll(hass: HomeAssistant, entry: ConfigEntry, runtime: dict) -> N
             watch_offline=entry.options.get(CONF_WATCH_OFFLINE, ""),
             offline_after_s=_offline_after_s(entry),
             baseline=baseline,
+            muted=set(runtime["muted"]),
         )
         snap = scanner.device_snapshot(current, _offline_after_s(entry))
         return events, changed, len(current), snap
@@ -189,8 +197,11 @@ async def _run_poll(hass: HomeAssistant, entry: ConfigEntry, runtime: dict) -> N
         elif ev_type == EVENT_DEVICE_OFFLINE:
             last_offline = payload
 
+    # Przytnij liste wyciszonych o MAC-e, ktorych juz nie ma w pamieci (>90 dni)
+    runtime["muted"] &= set(runtime["known"])
+
     if changed:
-        await runtime["store"].async_save({"version": STORE_VERSION, "known": runtime["known"]})
+        await _save_store(runtime)
 
     runtime["summary"] = {
         "known_count": len(runtime["known"]),
@@ -206,16 +217,29 @@ async def _run_poll(hass: HomeAssistant, entry: ConfigEntry, runtime: dict) -> N
     _refresh_views(runtime, devices=True)
 
 
+async def _save_store(runtime: dict) -> None:
+    """Zapisuje znane MAC-i oraz liste wyciszonych do Store (persystencja)."""
+    await runtime["store"].async_save(
+        {
+            "version": STORE_VERSION,
+            "known": runtime["known"],
+            "muted": sorted(runtime["muted"]),
+        }
+    )
+
+
 @callback
 def _refresh_views(runtime: dict, *, devices: bool = False) -> None:
     """Po pollingu odswieza widoki integracji.
 
-    Sensor statusu odswieza sie zawsze; encje urzadzen (devices=True) tylko
-    po udanym pollingu, gdy runtime["devices"] jest juz zaktualizowana.
+    Sensor statusu odswieza sie zawsze; encje urzadzen i przelaczniki
+    (devices=True) tylko po udanym pollingu, gdy runtime["devices"] jest juz
+    zaktualizowana.
     """
     callbacks = [runtime.get("sensor_cb")]
     if devices:
         callbacks.append(runtime.get("devices_cb"))
+        callbacks.append(runtime.get("switches_cb"))
     for cb in callbacks:
         if cb is None:
             continue

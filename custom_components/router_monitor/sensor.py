@@ -14,12 +14,18 @@ szanujemy ta decyzje (dokladnie tak dzialaja natywne integracje HA).
 """
 from __future__ import annotations
 
+import logging
+
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
+from .entities import build_device_info
+
+LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
@@ -54,6 +60,7 @@ def _sync_device_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
     devices: dict = runtime.get("devices") or {}
     entities: dict = runtime.setdefault("device_entities", {})
     registry = er.async_get(hass)
+    dev_reg = dr.async_get(hass)
 
     # 1) encje urzadzen, ktorych juz nie ma w migawce -> usun.
     #    Usuniecie z rejestru encji wyzwala zdarzenie remove, a encja samousuwa
@@ -92,7 +99,24 @@ def _sync_device_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
             # Kolejna synchronizacja decyduje, czy dodac ja ponownie.
             entities.pop(mac)
             continue
+        _sync_device_name(dev_reg, mac, devices.get(mac))
         ent.async_write_ha_state()
+
+
+def _sync_device_name(dev_reg: dr.DeviceRegistry, mac: str, data: dict | None) -> None:
+    """Zwiera nazwe karty urzadzenia, gdy hostname zmienil sie w routerze.
+
+    Urzadzen przemianowanych wlasnie przez usera (name_by_user) nie tkniemy.
+    """
+    if not data:
+        return
+    try:
+        dev = dev_reg.async_get_device(identifiers={(DOMAIN, mac)})
+        name = data.get("name") or mac
+        if dev is not None and dev.name_by_user is None and dev.name != name:
+            dev_reg.async_update_device(dev.id, name=name)
+    except Exception:  # noqa: BLE001
+        LOGGER.debug("Nie udalo sie zaktualizowac nazwy urzadzenia (%s)", mac, exc_info=True)
 
 
 def _registry_entry_disabled(
@@ -171,10 +195,11 @@ class RouterMonitorStatusSensor(SensorEntity):
 class RouterMonitorDeviceSensor(SensorEntity):
     """Pojedyncze urzadzenie widoczne w routerze (jedna encja na MAC).
 
+    Encja jest podpieta do wlasnej karty urzadzenia w HA (device_info).
     Stan: "online" / "offline". Pozostale dane (IP, MAC, nazwa, siec, zrodlo,
-    komentarz, interfejs, ostatni kontakt) sa atrybutami encji, czytanymi
-    na zycwo z runtime["devices"], wiec encja zawsze pokazuje najswiezsza
-    migawke pollingu.
+    komentarz, interfejs, ostatni kontakt, monitorowane) sa atrybutami encji,
+    czytanymi na zycwo z runtime["devices"], wiec encja zawsze pokazuje
+    najswiezsza migawke pollingu.
     """
 
     _attr_should_poll = False
@@ -212,6 +237,11 @@ class RouterMonitorDeviceSensor(SensorEntity):
         return (data or {}).get("name") or self._mac
 
     @property
+    def device_info(self) -> dr.DeviceInfo:
+        """Karta urzadzenia: nazwa, producent MikroTik, sieci, link do routera."""
+        return build_device_info(self._entry, self._mac, self._data())
+
+    @property
     def extra_state_attributes(self) -> dict:
         data = self._data()
         if not data:
@@ -224,6 +254,7 @@ class RouterMonitorDeviceSensor(SensorEntity):
             "zrodlo": data.get("source"),
             "komentarz": data.get("comment"),
             "interfejs": data.get("interface"),
+            "monitorowane": self._mac not in self._runtime().get("muted", frozenset()),
         }
         if data.get("last_seen_s") is not None:
             attrs["ostatni_kontakt_s"] = data["last_seen_s"]
