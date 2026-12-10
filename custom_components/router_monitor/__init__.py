@@ -71,7 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "known": known,
         "store": store,
         "summary": {},
-        "sensor_cb": None,
+        "sensor_cb": [],
         # migawka urzadzen dla encji HA + mechanizm ich synchronizacji
         "devices": {},
         "device_entities": {},
@@ -241,7 +241,7 @@ def _refresh_views(runtime: dict, *, devices: bool = False) -> None:
     (devices=True) tylko po udanym pollingu, gdy runtime["devices"] jest juz
     zaktualizowana.
     """
-    callbacks = [runtime.get("sensor_cb")]
+    callbacks = list(runtime.get("sensor_cb") or [])
     if devices:
         callbacks.append(runtime.get("devices_cb"))
         callbacks.append(runtime.get("switches_cb"))

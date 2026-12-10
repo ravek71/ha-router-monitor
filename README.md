@@ -151,16 +151,24 @@ dalej jest ewidencjonowane w pamieci MAC-ow, wiec po wlaczeniu przelacznika
 znow beda alerty zgodnie z listami. Urzadzenia przemianowane wlasnie w UI
 (name_by_user) zachowuja wlasna nazwe karty.
 
-## Karta podsumowania (dashboard)
+## Podsumowanie (wbudowane w integracje)
 
-Gotowa karta markdown do wklejenia w pulpicie (Dashboard -> Edytuj ->
-Dodaj karte -> Reczna / Manual -> YAML):
-[`dashboard/podsumowanie.yaml`](dashboard/podsumowanie.yaml).
+Od razu po instalacji karta urzadzenia "Router Monitor" zawiera
+sensory podsumowania - zero dodatkowej konfiguracji:
 
-Pokazuje: liczbe urzadzen widocznych, liczbe i liste urzadzen offline,
-ostatnie nowe / rozlaczone urzadzenia oraz blad polaczenia - wszystko na
-podstawie atrybutow encji 'Status monitorowania' (od v1.5.0 ma ona
-rowniez `urzadzenia_offline` i `lista_offline`).
+- **Urzadzenia online** / **Urzadzenia offline** - liczba urzadzen
+  w najswiezszej migawce pollingu;
+- sensor offline ma atrybut `lista_offline` - opisy urzadzen
+  "nazwa (IP, sieci)";
+- **Status monitorowania** - liczba widocznych urzadzen, ostatnie
+  nowe / rozlaczone urzadzenie, blad polaczenia.
+
+### Opcjonalna karta na pulpicie
+
+Karta markdown dla glownego pulpitu (Dashboard -> Edytuj -> Dodaj karte
+-> Reczna / Manual -> YAML):
+[`dashboard/podsumowanie.yaml`](dashboard/podsumowanie.yaml). Pokazuje
+te same dane na podstawie atrybutow encji 'Status monitorowania'.
 
 ## Automacje
 

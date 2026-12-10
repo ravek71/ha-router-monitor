@@ -24,7 +24,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
 from .entities import build_device_info
-from .scanner import format_age_s
+from .scanner import format_age_s, offline_summary
 
 LOGGER = logging.getLogger(__name__)
 
@@ -43,9 +43,18 @@ DETAIL_SPECS = (
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities
 ) -> None:
-    """Setup platformy sensor: sensor statusu + encje urzadzen."""
-    # Sensor statusu integracji - zawsze (dziala takze gdy router jest niedostepny)
-    async_add_entities([RouterMonitorStatusSensor(entry)], update_before_add=False)
+    """Setup platformy sensor: podsumowanie + encje urzadzen."""
+    # Sensory podsumowania integracji - zawsze (dzialaja takze gdy router
+    # jest niedostepny). Sa widoczne na karcie urzadzenia "Router Monitor"
+    # od razu po instalacji - zero dodatkowej konfiguracji.
+    async_add_entities(
+        [
+            RouterMonitorStatusSensor(entry),
+            RouterMonitorSummarySensor(entry, "online"),
+            RouterMonitorSummarySensor(entry, "offline"),
+        ],
+        update_before_add=False,
+    )
 
     runtime = hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if runtime is None:
@@ -228,14 +237,70 @@ class RouterMonitorStatusSensor(SensorEntity):
         await super().async_added_to_hass()
         runtime = self._runtime()
         if runtime:
-            runtime["sensor_cb"] = self.async_write_ha_state
+            runtime.setdefault("sensor_cb", []).append(self.async_write_ha_state)
             self.async_on_remove(self._clear_callback)
         self.async_write_ha_state()
 
     def _clear_callback(self) -> None:
         runtime = self._runtime()
         if runtime:
-            runtime["sensor_cb"] = None
+            cbs = runtime.get("sensor_cb") or []
+            if self.async_write_ha_state in cbs:
+                cbs.remove(self.async_write_ha_state)
+
+
+class RouterMonitorSummarySensor(SensorEntity):
+    """Podsumowanie integracji na karcie urzadzenia (od razu po instalacji).
+
+    "Urzadzenia online" / "Urzadzenia offline" - liczba urzadzen w
+    najswiezszej migawce pollingu; sensor offline ma rowniez atrybut
+    `lista_offline` z opisami urzadzen ("nazwa (IP, sieci)").
+    """
+
+    _attr_should_poll = False
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "urz."
+
+    def __init__(self, entry: ConfigEntry, kind: str) -> None:
+        self._entry = entry
+        self._kind = kind
+        self._attr_name = "Urzadzenia online" if kind == "online" else "Urzadzenia offline"
+        self._attr_icon = "mdi:lan-connect" if kind == "online" else "mdi:lan-disconnect"
+        self._attr_unique_id = f"{entry.entry_id}_{kind}"
+
+    def _runtime(self) -> dict:
+        return self.hass.data.get(DOMAIN, {}).get(self._entry.entry_id, {})
+
+    def _devices(self) -> dict:
+        return self._runtime().get("devices") or {}
+
+    @property
+    def native_value(self) -> int:
+        devices = self._devices()
+        if self._kind == "online":
+            return sum(1 for d in devices.values() if d.get("online"))
+        return sum(1 for d in devices.values() if not d.get("online"))
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        if self._kind != "offline":
+            return {}
+        return {"lista_offline": offline_summary(self._devices())}
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        runtime = self._runtime()
+        if runtime:
+            runtime.setdefault("sensor_cb", []).append(self.async_write_ha_state)
+            self.async_on_remove(self._clear_callback)
+        self.async_write_ha_state()
+
+    def _clear_callback(self) -> None:
+        runtime = self._runtime()
+        if runtime:
+            cbs = runtime.get("sensor_cb") or []
+            if self.async_write_ha_state in cbs:
+                cbs.remove(self.async_write_ha_state)
 
 
 class RouterMonitorDeviceSensor(SensorEntity):
