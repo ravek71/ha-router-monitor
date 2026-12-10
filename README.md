@@ -24,12 +24,19 @@ routera, zero processow zewnetrznych - cala logika zyje w Home Assistant.
   powrot znanego urzadzenia nie jest traktowany jako nowe.
 - Urzadzenia widoczne tylko w tabeli ARP sa potwierdzane w dwoch pollach
   (ochrona przed "duchami" ARP).
+- Kazde urzadzenie widoczne w routerze ma wlasna encje sensor:
+  stan `online`/`offline` + atrybuty IP, MAC, nazwa, siec, zrodlo,
+  komentarz, interfejs i czas ostatniego kontaktu (patrz: Encje urzadzen).
 - Encja diagnostyczna "Status monitorowania" (liczba urzadzen, ostatnie
   zdarzenia, blad polaczenia).
 
-## Instalacja przez HACS (zalecana)
+## Instalacja (HACS / Marketplace)
 
-1. HACS -> trzy kropki w prawym gornym rogu -> **Custom repositories**.
+W Home Assistant 2026.11+ integracje instaluje sie rowniez przez wbudowany
+**Marketplace** (Ustawienia -> Marketplace -> trzy kropki -> Custom
+repositories) - repozytorium jest zgodne z obu sciezkami.
+
+1. HACS (lub Marketplace) -> trzy kropki w prawym gornym rogu -> **Custom repositories**.
 2. URL: `https://github.com/ravek71/ha-router-monitor`,
    kategoria: **Integration**, przycisk ADD.
 3. Na liscie integracji wyszukaj **Router Monitor** -> Download -> Install.
@@ -79,6 +86,30 @@ odnawia dzierawe co ~15 min, wiec `last-seen` nie przekracza ~15 min i
 prog 18 min jest najnizszym rzetelnym progiem. Jesli skrocisz lease-time
 na routerze (np. do 10 min), mozna ustalic prog 8 min.
 
+## Encje urzadzen
+
+Kazde urzadzenie widoczne w routerze (dzierawy DHCP + tabela ARP) dostaje
+wlasna encje sensor `sensor.<nazwa>`:
+
+- **stan**: `online` / `offline` - offline oznacza dzierawe DHCP, ktorej
+  `last-seen` przekrocyla prog `offline_after_min`; urzadzenia widoczne
+  tylko w tabeli ARP sa `online`, dopuki sa w tabeli ARP;
+- **atrybuty**: `mac`, `ip`, `nazwa`, `siec` (LAN/IoT/GUEST), `zrodlo`
+  (`dhcp`/`arp`), `komentarz`, `interfejs` oraz `ostatni_kontakt_s`
+  (tylko dla dzieraw DHCP - liczba sekund od ostatniego kontaktu).
+
+Encje sa synchronizowane z kazdym pollingu: urzadzenie, ktore zniknie z
+widza routera, traci encje (czyste usuniecie z platformy i rejestru, bez
+osieroczonych sladow), a nowe urzadzenie dostaje encje natychmiast.
+`entity_id` jest wyprowadzane z nazwy urzadzenia (bez nazwy - z MAC-a)
+i po zalozeniu encji pozostaje stale, nawet gdy nazwa sie zmieni.
+
+**Wyciszanie encji**: jesli wylaczysz encje urzadzenia w UI (Ustawienia ->
+Urzadzenia i uslugi -> encja -> Wylacz), integracja nie przywroci jej
+automatycznie - szanujemy ta decyzje. Same *usuniecie* encji z UI nie jest
+trwale (kolejne polowanie ja odtworzy, bo zakladamy, ze kazde urzadzenie
+ma byc widoczne), wiec do wyciszania uzywaj wylaczenia, nie usuniecia.
+
 ## Automacje
 
 Gotowe automatyzacje push (nowe urzadzenie / offline / powrot):
@@ -104,8 +135,8 @@ automacje sa tylko "glosnikami".
 ## Wersjonowanie i aktualizacje
 
 Integracja wersjonowana tagami git (`vX.Y.Z`) i kluczem `version` w
-`manifest.json`. Przy aktualizacji: oba podbic i wypchnac tag - HACS
-pozniej zaproponuje aktualizacje.
+`manifest.json`. Przy aktualizacji: oba podbic i wypchnac tag - HACS /
+Marketplace pozniej zaproponuja aktualizacje.
 
 ## Bezpieczenstwo
 

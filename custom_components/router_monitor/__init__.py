@@ -6,6 +6,9 @@ pamiecia MAC-ow i emituje zdarzenia:
   - router_monitor_device_offline  (urzadzenie z listy observation przestalo odpowiadac)
   - router_monitor_device_online   (urzadzenie po alarmie offline znow zywje)
 
+Kazde urzadzenie widoczne w routerze ma rowniez wlasna encje sensor
+(stan online/offline + atrybuty IP/MAC/nazwa) - patrz sensor.py.
+
 Listy (czarna lista nowych / lista observation) konfigurowane sa w opcjach
 integracji (UI). Autoryzacja: istniejacy read-only user routera.
 """
@@ -67,6 +70,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "store": store,
         "summary": {},
         "sensor_cb": None,
+        # migawka urzadzen dla encji HA + mechanizm ich synchronizacji
+        "devices": {},
+        "device_entities": {},
+        "devices_cb": None,
+        "add_entities": None,
         "consecutive_failures": 0,
     }
     hass.data[DOMAIN][entry.entry_id] = runtime
@@ -125,7 +133,7 @@ async def _run_poll(hass: HomeAssistant, entry: ConfigEntry, runtime: dict) -> N
 
     baseline = not runtime["known"]
 
-    def _blocking() -> tuple[list, bool, int]:
+    def _blocking() -> tuple[list, bool, int, dict]:
         cfg = entry.data
         api = None
         try:
@@ -153,10 +161,11 @@ async def _run_poll(hass: HomeAssistant, entry: ConfigEntry, runtime: dict) -> N
             offline_after_s=_offline_after_s(entry),
             baseline=baseline,
         )
-        return events, changed, len(current)
+        snap = scanner.device_snapshot(current, _offline_after_s(entry))
+        return events, changed, len(current), snap
 
     try:
-        events, changed, current_count = await hass.async_add_executor_job(_blocking)
+        events, changed, current_count, snap = await hass.async_add_executor_job(_blocking)
     except Exception as err:  # noqa: BLE001
         runtime["consecutive_failures"] = int(runtime.get("consecutive_failures", 0)) + 1
         if runtime["consecutive_failures"] in (1, 6, 30):  # ogranicz spam logow
@@ -164,10 +173,11 @@ async def _run_poll(hass: HomeAssistant, entry: ConfigEntry, runtime: dict) -> N
         summary = dict(runtime.get("summary", {}))
         summary.update({"last_error": str(err), "last_poll": dt_util.utcnow().isoformat()})
         runtime["summary"] = summary
-        _notify_sensor(runtime)
+        _refresh_views(runtime)
         return
 
     runtime["consecutive_failures"] = 0
+    runtime["devices"] = snap
 
     # Emisja zdarzen na petli HA
     last_new = runtime.get("summary", {}).get("last_new")
@@ -193,14 +203,23 @@ async def _run_poll(hass: HomeAssistant, entry: ConfigEntry, runtime: dict) -> N
         "offline_after_min": _offline_after_s(entry) // 60,
         "last_error": None,
     }
-    _notify_sensor(runtime)
+    _refresh_views(runtime, devices=True)
 
 
 @callback
-def _notify_sensor(runtime: dict) -> None:
-    cb = runtime.get("sensor_cb")
-    if cb is not None:
+def _refresh_views(runtime: dict, *, devices: bool = False) -> None:
+    """Po pollingu odswieza widoki integracji.
+
+    Sensor statusu odswieza sie zawsze; encje urzadzen (devices=True) tylko
+    po udanym pollingu, gdy runtime["devices"] jest juz zaktualizowana.
+    """
+    callbacks = [runtime.get("sensor_cb")]
+    if devices:
+        callbacks.append(runtime.get("devices_cb"))
+    for cb in callbacks:
+        if cb is None:
+            continue
         try:
             cb()
         except Exception:  # noqa: BLE001
-            LOGGER.exception("Nie udalo sie odswiezyc sensora")
+            LOGGER.exception("Nie udalo sie odswierzyc widoku integracji")

@@ -197,6 +197,36 @@ def fetch_current(api) -> dict[str, dict]:
 
 
 # ---------------------------
+#   Migawka urzadzen dla encji HA
+# ---------------------------
+def device_snapshot(current: dict[str, dict], offline_after_s: int) -> dict[str, dict]:
+    """Migawka biezaco widocznych urzadzen do encji HA (klucz: MAC).
+
+    Kazdy wpis: mac, ip, name (wyswietlana: host-name lub comment, fallback MAC),
+    network, source, comment, interface, status, online (bool), last_seen_s.
+    Czysta funkcja - bez zaleznosci od Home Assistant (testowalna lokalnie).
+    """
+    snap: dict[str, dict] = {}
+    for mac, dev in current.items():
+        name = str(dev.get("name") or "").strip()
+        if name in ("", "?"):
+            name = mac
+        snap[mac] = {
+            "mac": mac,
+            "ip": dev.get("ip", ""),
+            "name": name,
+            "network": network_label(dev.get("ip"), dev.get("interface")),
+            "source": dev.get("source", ""),
+            "comment": dev.get("comment", ""),
+            "interface": dev.get("interface", ""),
+            "status": dev.get("status", ""),
+            "online": _is_fresh(dev, offline_after_s),
+            "last_seen_s": dev.get("last_seen_s"),
+        }
+    return snap
+
+
+# ---------------------------
 #   Wykrywanie zmian
 # ---------------------------
 def _is_fresh(dev: dict, offline_after_s: int) -> bool:
